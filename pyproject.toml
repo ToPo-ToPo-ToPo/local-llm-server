@@ -44,7 +44,8 @@ dependencies = [
     # 0.8.1 以上: Inkling 2 Mini（model_type=inkling2_loop。中段 12 層を 3 周する looped transformer。
     # #2778）と、同梱の DSpark ドラフター（mtp.safetensors）・Inkling のツール呼び出しの解析（#2783）は
     # 0.8.1 から入っている。
-    "mlx-vlm>=0.8.1 ; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    # 0.8.3 以上: Qwen4-35B-A3B（model_type=qwen4_moe）は 0.8.3 から（0.8.1・0.8.2 は qwen4_exp だけ）。
+    "mlx-vlm>=0.8.3 ; sys_platform == 'darwin' and platform_machine == 'arm64'",
     # mlx-vlm 0.6.5+ が transformers>=5.14 を要求する（0.6.4 は <5.13 に固定していた）。
     # 5.18 以上: 埋め込みバックエンド（embed_server）が EmbeddingGemma 2（google/embeddinggemma-2）を
     # AutoModel で読むのに要る（EmbeddingGemma2Model は 5.18 から）。mlx-vlm 0.7.1 のチャット推論は

@@ -25,6 +25,7 @@ venv への直接パッチは黙って失われる。ここに置けばソース
    4bit 前提。8bit の表(Qwen3.8-Flash-Next の e4o8 など)や、項目ごとの量子化に mode が無い config を
    読めない。量子化を config と safetensors のヘッダから読む版(``_ple_storage``)を、上流の
    ``mlx_vlm.models.qwen4_exp.ple_storage`` の代わりに入れる（→ `_install_ple_storage`）。
+   こちらに無い名前(mlx-vlm 0.8.3 で増えた ``offload_ngram_embeddings`` など)は上流のものを足して使う。
 
 4. n-gram 表を持つモデルを HF の名前のまま読むと、表(e4o8 で 54 GiB)まで常駐させる
    上流は表を外に出すのに「見え方」のフォルダ(config に ple_storage を書いたもの)を要る。モデルの置き場を
@@ -422,11 +423,35 @@ def _install_ple_storage() -> str:
         from . import _ple_storage
     except Exception as exc:  # noqa: BLE001 - mlx 無し等。起動は止めない
         return f"not applied ({exc})"
+    _borrow_upstream_ple_names(_ple_storage)
     sys.modules[_PLE_MODULE] = _ple_storage
     parent = sys.modules.get(_PLE_MODULE.rsplit(".", 1)[0])
     if parent is not None:
         setattr(parent, "ple_storage", _ple_storage)
     return "applied"
+
+
+def _borrow_upstream_ple_names(module) -> None:
+    """上流の ple_storage にあって、こちらの版に無い名前を足す。
+
+    差し替えはモジュールごとなので、上流が新しく使い始めた名前(0.8.3 の
+    ``offload_ngram_embeddings`` / ``OffloadedNGramEmbedding``。浮動小数の表を読み込み時に常駐させない)が
+    こちらに無いと、Qwen4-Exp 系のモデルを読む途中で import に失敗する。こちらが受け持つのは
+    量子化した表の読み方だけなので、それ以外は上流のものをそのまま使う。
+    """
+    import importlib
+
+    upstream = sys.modules.get(_PLE_MODULE)
+    if upstream is None or upstream is module:
+        try:
+            upstream = importlib.import_module(_PLE_MODULE)
+        except Exception:  # noqa: BLE001 - 上流に無い版なら足すものも無い
+            return
+    if upstream is module:
+        return
+    for name, value in vars(upstream).items():
+        if not name.startswith("_") and not hasattr(module, name):
+            setattr(module, name, value)
 
 
 def _install_external_view() -> str:
