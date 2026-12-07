@@ -123,6 +123,26 @@ def test_shim_installs_the_generalized_module(monkeypatch):
     assert sys.modules[_mlx_vlm_shims._PLE_MODULE] is ps
 
 
+def test_shim_keeps_upstream_names_it_does_not_replace(monkeypatch):
+    """上流にあってこちらに無い名前(0.8.3 の offload_ngram_embeddings など)も、差し替え後に読める。"""
+    import importlib
+    import types
+
+    from local_llm_server import _mlx_vlm_shims
+    upstream = types.ModuleType(_mlx_vlm_shims._PLE_MODULE)
+    upstream.QuantizedMMapNGramEmbedding = object()        # こちらにもある名前は、こちらのまま
+    upstream.offload_ngram_embeddings_for_test = lambda *a: None
+    monkeypatch.setitem(sys.modules, _mlx_vlm_shims._PLE_MODULE, upstream)
+    try:
+        assert _mlx_vlm_shims._install_ple_storage() == "applied"
+        target = importlib.import_module(_mlx_vlm_shims._PLE_MODULE)
+        assert target is ps
+        assert target.offload_ngram_embeddings_for_test is upstream.offload_ngram_embeddings_for_test
+        assert target.QuantizedMMapNGramEmbedding is not upstream.QuantizedMMapNGramEmbedding
+    finally:
+        vars(ps).pop("offload_ngram_embeddings_for_test", None)
+
+
 def _snapshot(tmp_path, q):
     """HF キャッシュと同じ形(<hub>/models--org--name/snapshots/<rev>)に小さな表を置く。"""
     snap = tmp_path / "hub" / "models--org--name" / "snapshots" / "rev1"

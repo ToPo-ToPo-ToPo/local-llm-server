@@ -874,7 +874,7 @@ requires-dist = [
     { name = "filelock", specifier = ">=4.2.1" },
     { name = "imageio-ffmpeg", specifier = ">=0.4.9" },
     { name = "mlx-lm", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.31.3" },
-    { name = "mlx-vlm", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.8.1" },
+    { name = "mlx-vlm", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.8.3" },
     { name = "mlx-whisper", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.4.3" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "psutil", specifier = ">=5.9" },
@@ -1022,7 +1022,7 @@ wheels = [
 
 [[package]]
 name = "mlx-vlm"
-version = "0.8.1"
+version = "0.8.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -1046,9 +1046,9 @@ dependencies = [
     { name = "uvicorn" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/a6/92a632ff2df0d6d780a0e75db1edd7353051f84fe83e47e6705b237cdb2b/mlx_vlm-0.8.1.tar.gz", hash = "sha256:4cf5387abb2fe14362740fe9db072ac546fbc1244854b861ec619c903c109e9f", size = 3158185, upload-time = "2026-11-23T20:24:48.738Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cc/98/f21577c676a72d6f53097158793575e362655565620c24fabb31cd8cbba9/mlx_vlm-0.8.3.tar.gz", hash = "sha256:2fd5922eca3bda097cc4bd727b4652790d6d56abb473ab07ac3e7b0c3cfd43e4", size = 3244136, upload-time = "2026-12-04T09:55:15.861Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/01/31a455f1bcac38ec3bf247beb964edf080531fe62db6610e19dfec0e21b0/mlx_vlm-0.8.1-py3-none-any.whl", hash = "sha256:00e8b08357f6d86a528039cf97392df3c3f950bb1b83494fd3d331fdf819c3af", size = 3929288, upload-time = "2026-11-23T20:24:46.984Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/f8/4232794819b0822a6ac586e102d7f82c303f3315cc6f435bf882761b8c2c/mlx_vlm-0.8.3-py3-none-any.whl", hash = "sha256:6820f68c42d53d2937c15cdd47d6a7cdf54b8cc0cb67aea0df437f76e5176a3d", size = 4037708, upload-time = "2026-12-04T09:55:11.868Z" },
 ]
 
 [[package]]
