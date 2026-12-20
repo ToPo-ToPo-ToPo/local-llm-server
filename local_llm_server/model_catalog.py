@@ -134,6 +134,18 @@ def _hf_hub_cache() -> str:
     return os.path.join(home, "hub")
 
 
+# GGUF の repo に本体と並んで入る、本体ではないファイルの目印（ファイル名の部分一致・小文字）。
+# mmproj は画像入力用、mtp は MTP ヘッド、dflash は DFlash のドラフト（Muse Glimmer 1.5 の公式
+# GGUF は dflash-<本体と同じ名前>.gguf を同梱するので、量子化名で絞っても本体と区別できない）。
+_NON_BODY_GGUF_MARKERS = ("mmproj", "mtp", "dflash")
+
+
+def is_gguf_body(path: str) -> bool:
+    """GGUF ファイルがモデル本体か（mmproj・MTP ヘッド・DFlash のドラフトでないか）。"""
+    name = os.path.basename(path).lower()
+    return not any(marker in name for marker in _NON_BODY_GGUF_MARKERS)
+
+
 def resolve_gguf(model: str, *, cache_root: str | None = None) -> str:
     """llama.cpp の `model`（HF repo-id）を DL 済みキャッシュの実 GGUF パスに解決する。
 
@@ -144,8 +156,9 @@ def resolve_gguf(model: str, *, cache_root: str | None = None) -> str:
     - repo-id 形式でない（実パス等）／キャッシュに無い／該当 GGUF が無い。
     - `org/repo` に GGUF が複数あって 1 つに定まらない（`:セレクタ` で絞る）。
 
-    `org/repo:selector` はファイル名の一部（量子化名や `F16-MTP` 等）。セレクタ無しのときは mmproj と
-    MTP ヘッドを除いた「本体」GGUF を選ぶ。
+    `org/repo:selector` はファイル名の一部（量子化名や `F16-MTP` 等）。セレクタ無しのときは mmproj・
+    MTP ヘッド・DFlash のドラフトを除いた「本体」GGUF を選ぶ（is_gguf_body）。セレクタがドラフトにも
+    当たるときは本体を選ぶ。
     """
     spec = model.strip()
     repo, _sep, selector = spec.partition(":")
@@ -169,14 +182,11 @@ def resolve_gguf(model: str, *, cache_root: str | None = None) -> str:
                 ggufs.append(os.path.join(root, f))
     if selector:
         matched = [g for g in ggufs if selector.lower() in os.path.basename(g).lower()]
+        # 本体のファイル名はドラフト（dflash-<本体の名前>.gguf）にも含まれるので、両方に当たったら本体を採る。
+        if any(is_gguf_body(g) for g in matched):
+            matched = [g for g in matched if is_gguf_body(g)]
     else:
-        # 本体＝mmproj でも MTP ヘッドでもないもの
-        matched = [
-            g
-            for g in ggufs
-            if "mmproj" not in os.path.basename(g).lower()
-            and "mtp" not in os.path.basename(g).lower()
-        ]
+        matched = [g for g in ggufs if is_gguf_body(g)]
     # 複数スナップショットが同じ blob を指すことがあるので実体で重複排除する。ただし返すのは
     # スナップショット側のパス（実ファイル名が残り、隣の mmproj を検出できる）。
     by_blob: dict[str, str] = {}
@@ -471,7 +481,7 @@ def discover_cached_models(
     返す（`mtp` は "ready" / "available" / None＝mtp_status）。MTP ドラフター自体は単体で使う
     モデルではないので一覧からは除外する（_DRAFTER_REPOS）。判定はヒューリスティック:
 
-    - GGUF を含む repo → llama-cpp。本体（mmproj / MTP ヘッドを除く）が 1 つなら `org/repo`、
+    - GGUF を含む repo → llama-cpp。本体（mmproj / MTP ヘッド / ドラフトを除く）が 1 つなら `org/repo`、
       複数あれば `org/repo:<ファイル名>` を量子化ごとに列挙（そのままロードできる形）。
     - `config.json` ＋ 重み（`.safetensors` / `.npz`）を持ち、生成系アーキ（`*ForCausalLM` /
       `*ForConditionalGeneration`）の repo → mlx 系（mlx-vlm で動的ロード）。埋め込み・STT・
@@ -500,13 +510,9 @@ def discover_cached_models(
             files = [f for _r, _d, fs in os.walk(snap_root) for f in fs]
             ggufs = [f for f in files if f.lower().endswith(".gguf")]
             if ggufs:
-                bodies = [
-                    f
-                    for f in ggufs
-                    if "mmproj" not in f.lower() and "mtp" not in f.lower()
-                ]
+                bodies = [f for f in ggufs if is_gguf_body(f)]
                 if not bodies:
-                    continue  # mmproj / MTP ヘッドだけの repo は本体ではない
+                    continue  # mmproj / MTP ヘッド / ドラフトだけの repo は本体ではない
                 if len(bodies) == 1:
                     cands = [repo]
                 else:

@@ -54,6 +54,22 @@ def test_plan_gguf_pull_excludes_mtp_head():
     assert plan_gguf_pull(files, "") == ["m-Q4.gguf"]
 
 
+# Muse Glimmer 1.5 の公式 GGUF: 本体・mmproj・DFlash のドラフト（dflash-<本体の名前>.gguf）。
+_MUSE_GLIMMER_FILES = [
+    "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+    "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+    "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
+]
+
+
+def test_plan_gguf_pull_excludes_dflash_draft():
+    # ドラフトのファイル名は本体の名前を含むので、量子化名で絞っても本体と区別できない。
+    # ドラフトは本体として数えず、取得もしない。
+    want = ["Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf", "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf"]
+    assert plan_gguf_pull(_MUSE_GLIMMER_FILES, "") == want
+    assert plan_gguf_pull(_MUSE_GLIMMER_FILES, "Q4_K") == want
+
+
 def test_plan_gguf_pull_no_match():
     with pytest.raises(ValueError):
         plan_gguf_pull(["m-Q4.gguf"], "Q8")

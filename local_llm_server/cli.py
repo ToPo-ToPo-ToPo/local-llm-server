@@ -772,11 +772,8 @@ def plan_gguf_pull(files: list[str], selector: str) -> list[str]:
 
     ggufs = [f for f in files if f.lower().endswith(".gguf")]
     mmproj = [f for f in ggufs if "mmproj" in os.path.basename(f).lower()]
-    bodies = [
-        f for f in ggufs
-        if "mmproj" not in os.path.basename(f).lower()
-        and "mtp" not in os.path.basename(f).lower()
-    ]
+    # 本体＝mmproj・MTP ヘッド・DFlash のドラフトでないもの（ドラフトは取得しない）。
+    bodies = [f for f in ggufs if _model_catalog.is_gguf_body(f)]
     if selector:
         bodies = [f for f in bodies if selector.lower() in os.path.basename(f).lower()]
     if not bodies:
