@@ -103,6 +103,28 @@ def test_resolve_gguf_selector_and_ambiguity(hf_cache):
         srv.resolve_gguf("unsloth/g-gguf")
 
 
+def test_resolve_gguf_skips_dflash_draft(hf_cache):
+    # Muse Glimmer 1.5 の公式 GGUF は DFlash のドラフト（dflash-<本体の名前>.gguf）を同梱する。
+    snap = hf_cache("meta-models/Muse-Glimmer-1.5-30B-GGUF", [
+        "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+        "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
+    ])
+    body = str(snap / "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf")
+    assert srv.resolve_gguf("meta-models/Muse-Glimmer-1.5-30B-GGUF") == body
+    # 量子化名はドラフトにも当たるが、本体を選ぶ
+    assert srv.resolve_gguf("meta-models/Muse-Glimmer-1.5-30B-GGUF:INT4-Q4_K") == body
+    # ドラフトだけに当たるセレクタなら、ドラフトを選べる
+    assert srv.resolve_gguf("meta-models/Muse-Glimmer-1.5-30B-GGUF:dflash") == str(
+        snap / "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+    )
+    # 起動コマンドは本体と画像入力用の mmproj を渡し、ドラフトは渡さない
+    cmd = build_command(ServerConfig("llama-cpp", "meta-models/Muse-Glimmer-1.5-30B-GGUF"))
+    assert cmd[cmd.index("-m") + 1] == body
+    assert cmd[cmd.index("--mmproj") + 1] == str(snap / "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf")
+    assert not any(os.path.basename(a).startswith("dflash") for a in cmd)
+
+
 def test_build_command_llama_resolves_repo_id(hf_cache):
     snap = hf_cache("google/g-gguf", ["g_q4_0.gguf", "g-mmproj.gguf"])
     cmd = build_command(ServerConfig("llama-cpp", "google/g-gguf"))
@@ -972,6 +994,9 @@ def test_discover_cached_models(monkeypatch, tmp_path):
     # llama-cpp（本体が複数 → 量子化ごとにセレクタ付きで列挙）
     _touch(str(root / "models--multi--Bar-GGUF/snapshots/a/Bar-Q4.gguf"))
     _touch(str(root / "models--multi--Bar-GGUF/snapshots/a/Bar-Q8.gguf"))
+    # llama-cpp（本体 1 つ＋ DFlash のドラフトは除外。Muse Glimmer 1.5 の公式 GGUF の形）
+    _touch(str(root / "models--meta--Glim-GGUF/snapshots/a/Glim-Q4_K.gguf"))
+    _touch(str(root / "models--meta--Glim-GGUF/snapshots/a/dflash-Glim-Q4_K.gguf"))
     # 埋め込みモデル（非チャット）→ 除外
     _config(str(root / "models--intfloat--e5-large/snapshots/a/config.json"),
             "xlm-roberta", ["XLMRobertaModel"])
@@ -999,6 +1024,8 @@ def test_discover_cached_models(monkeypatch, tmp_path):
     assert found["unsloth/Foo-GGUF"] == "llama-cpp"
     assert found["multi/Bar-GGUF:Bar-Q4"] == "llama-cpp"
     assert found["multi/Bar-GGUF:Bar-Q8"] == "llama-cpp"
+    assert found["meta/Glim-GGUF"] == "llama-cpp"
+    assert not any("dflash" in m for m in found)
     assert "intfloat/e5-large" not in found     # 埋め込みは除外
     assert "x/OnlyProj-GGUF" not in found
     assert "y/JustReadme" not in found
